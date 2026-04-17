@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3b82f6">
+    <title>Workout Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0; font-family: system-ui; }
+        .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #22c55e; color: white; padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.875rem; z-index: 9999; box-shadow: 0 10px 25px rgba(0,0,0,0.4); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .toast.error { background: #ef4444; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div style="min-height: 100vh; background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%); color: white; padding: 1rem;">
+            <div style="max-width: 64rem; margin: 0 auto;">
+                <div style="text-align: center; margin-bottom: 1.5rem; padding-top: 1.5rem;">
+                    <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 0.75rem;">
+                        <div style="position: relative; margin-bottom: 1rem;">
+                            <div style="width: 80px; height: 80px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #9333ea 100%); border-radius: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 20px 40px rgba(59, 130, 246, 0.4);">
+                                <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="4" y="16" width="6" height="16" rx="1" fill="white"/>
+                                    <rect x="10" y="21" width="6" height="6" rx="1" fill="white"/>
+                                    <rect x="16" y="22" width="16" height="4" rx="1" fill="white"/>
+                                    <rect x="32" y="21" width="6" height="6" rx="1" fill="white"/>
+                                    <rect x="38" y="16" width="6" height="16" rx="1" fill="white"/>
+                                </svg>
+                            </div>
+                            <div style="position: absolute; top: -4px; right: -4px; width: 28px; height: 28px; background: #22c55e; border-radius: 50%; border: 3px solid #0f172a; display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 4px 8px rgba(0,0,0,0.3);">💪</div>
+                        </div>
+                        <h1 style="font-size: 2rem; font-weight: 700; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: 0; letter-spacing: -0.025em;">Workout Tracker</h1>
+                    </div>
+                    <p style="color: #94a3b8; margin: 0 0 0.5rem 0;">Full Body + Glúteos</p>
+                    <div id="syncStatus" style="font-size: 0.75rem; color: #475569;">A carregar dados...</div>
+                </div>
+                <div id="stats"></div>
+                <div id="nextWorkout"></div>
+                <div id="workoutSelector"></div>
+                <div id="historyBtn"></div>
+                <div id="content"></div>
+            </div>
+        </div>
+    </div>
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const ORDER = ['A','B','C','D'];
+        const workouts = {
+            A: { name: 'Treino A', sub: 'Full Body', ex: [
+                { id: 'a1', name: 'Machine chest press', sets: '4x8-10', ss: 'SS1-A1' },
+                { id: 'a2', name: 'Lat pulldown', sets: '4x10-12', ss: 'SS1-A2' },
+                { id: 'a3', name: 'Leg press 45°', sets: '3x10-12', ss: 'SS2-B1' },
+                { id: 'a4', name: 'Leg curl', sets: '3x12-15', ss: 'SS2-B2' },
+                { id: 'a5', name: 'Dumbbell shoulder press', sets: '3x10-12', ss: 'SS3-C1' },
+                { id: 'a6', name: 'Barbell curl', sets: '3x10-12', ss: 'SS3-C2' },
+                { id: 'a7', name: 'Cable tricep pushdown', sets: '3x10-12', ss: 'Isolado' },
+                { id: 'a8', name: 'Standing calf raise', sets: '3x15-20', ss: 'Isolado' }
+            ]},
+            B: { name: 'Treino B', sub: 'Full Body', ex: [
+                { id: 'b1', name: 'Incline machine chest press', sets: '4x8-10', ss: 'SS1-A1' },
+                { id: 'b2', name: 'Seated cable row', sets: '4x10-12', ss: 'SS1-A2' },
+                { id: 'b3', name: 'Hack squat', sets: '3x10-12', ss: 'SS2-B1' },
+                { id: 'b4', name: 'Cable crunch', sets: '3x15-20', ss: 'SS2-B2' },
+                { id: 'b5', name: 'Cable lateral raise', sets: '3x12-15', ss: 'SS3-C1' },
+                { id: 'b6', name: 'Dumbbell hammer curl', sets: '3x10-12', ss: 'SS3-C2' },
+                { id: 'b7', name: 'Rope tricep pushdown', sets: '3x10-12', ss: 'Isolado' }
+            ]},
+            C: { name: 'Treino C', sub: 'Full Body', ex: [
+                { id: 'c1', name: 'Machine chest fly', sets: '3x10-12', ss: 'SS1-A1' },
+                { id: 'c2', name: 'Close grip lat pulldown', sets: '3x10-12', ss: 'SS1-A2' },
+                { id: 'c3', name: 'Leg extension', sets: '3x12-15', ss: 'SS2-B1' },
+                { id: 'c4', name: 'Plank', sets: '3x30-45s', ss: 'SS2-B2' },
+                { id: 'c5', name: 'Cable lateral raise', sets: '3x12-15', ss: 'SS3-C1' },
+                { id: 'c6', name: 'Preacher curl', sets: '3x10-12', ss: 'SS3-C2' },
+                { id: 'c7', name: 'Overhead cable tricep ext', sets: '3x10-12', ss: 'Isolado' }
+            ]},
+            D: { name: 'Treino D', sub: 'Foco Glúteos', ex: [
+                { id: 'd1', name: 'Barbell hip thrust', sets: '4x12-15', ss: 'SS1-A1' },
+                { id: 'd2', name: 'Abductor machine', sets: '4x15-20', ss: 'SS1-A2' },
+                { id: 'd3', name: 'Leg press (pés altos)', sets: '3x12-15', ss: 'SS2-B1' },
+                { id: 'd4', name: 'Romanian deadlift', sets: '3x10-12', ss: 'SS2-B2' },
+                { id: 'd5', name: 'Belt squat (pés afastados)', sets: '3x12-15', ss: 'SS3-C1' },
+                { id: 'd6', name: 'Leg curl', sets: '3x12-15', ss: 'SS3-C2' },
+                { id: 'd7', name: 'Reverse hyperextension', sets: '3x12-15', ss: 'Isolado' }
+            ]}
+        };
+
+        let selected = 'A';
+        let showHistory = false;
+        let expanded = null;
+        let expandedSession = null; // for history session expansion
+        let data = {};      // exercise progress: { 'A-a1': [{date, weight, reps}, ...] }
+        let days = [];      // completed sessions: [{date, workout, log: {'a1': {weight, reps}}}]
+        let inputs = {};
+        let cloudAvailable = false;
+        let saveTimeout = null;
+        let manualNext = localStorage.getItem('manualNext') || null;
+
+        // ── Toast ─────────────────────────────────────────────────────────────
+        function toast(msg, isError = false) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = 'toast show' + (isError ? ' error' : '');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => { el.className = 'toast'; }, 2500);
+        }
+
+        // ── Cloud storage ─────────────────────────────────────────────────────
+        async function loadFromCloud() {
+            try {
+                const [wpRes, wdRes] = await Promise.all([
+                    window.storage.get('workout_progress'),
+                    window.storage.get('workout_days')
+                ]);
+                if (wpRes) data = JSON.parse(wpRes.value);
+                if (wdRes) days = JSON.parse(wdRes.value);
+                cloudAvailable = true;
+                setSyncStatus('☁️ Dados sincronizados', '#22c55e');
+            } catch (e) {
+                data = JSON.parse(localStorage.getItem('wp') || '{}');
+                days = JSON.parse(localStorage.getItem('wd') || '[]');
+                cloudAvailable = false;
+                setSyncStatus('💾 Dados locais (só neste browser)', '#f59e0b');
+            }
+        }
+
+        function setSyncStatus(msg, color) {
+            const el = document.getElementById('syncStatus');
+            if (el) { el.textContent = msg; el.style.color = color; }
+        }
+
+        async function save() {
+            localStorage.setItem('wp', JSON.stringify(data));
+            localStorage.setItem('wd', JSON.stringify(days));
+            if (!cloudAvailable) return;
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(async () => {
+                try {
+                    await Promise.all([
+                        window.storage.set('workout_progress', JSON.stringify(data)),
+                        window.storage.set('workout_days', JSON.stringify(days))
+                    ]);
+                    setSyncStatus('☁️ Guardado agora mesmo', '#22c55e');
+                } catch (e) {
+                    setSyncStatus('⚠️ Erro ao guardar na nuvem', '#ef4444');
+                }
+            }, 600);
+        }
+
+        // ── Export / Import ───────────────────────────────────────────────────
+        function exportBackup() {
+            const backup = { data, days, exportedAt: new Date().toISOString(), version: 2 };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `workout-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toast('📦 Backup exportado!');
+        }
+
+        function importBackup() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                try {
+                    const text = await file.text();
+                    const backup = JSON.parse(text);
+                    if (!backup.data || !backup.days) throw new Error('Formato inválido');
+                    if (!confirm(`Importar backup de ${backup.exportedAt?.split('T')[0] || '?'}?\nIsto vai substituir os dados atuais.`)) return;
+                    data = backup.data;
+                    days = backup.days;
+                    await save();
+                    toast('✅ Backup importado!');
+                    render();
+                } catch (err) {
+                    toast('❌ Erro: ' + err.message, true);
+                }
+            };
+            input.click();
+        }
+
+        // ── Next workout logic ────────────────────────────────────────────────
+        function getNextWorkout() {
+            if (manualNext) return manualNext;
+            if (days.length === 0) return 'A';
+            const last = days[days.length - 1].workout;
+            const idx = ORDER.indexOf(last);
+            return ORDER[(idx + 1) % ORDER.length];
+        }
+
+        function setNext(k) {
+            manualNext = k;
+            localStorage.setItem('manualNext', k);
+            selected = k;
+            render();
+            toast(`Próximo treino definido: Treino ${k}`);
+        }
+
+        // ── Stats helpers ─────────────────────────────────────────────────────
+        function weekCnt() {
+            const now = new Date();
+            const start = new Date(now);
+            start.setDate(now.getDate() - now.getDay() + 1);
+            start.setHours(0,0,0,0);
+            return days.filter(d => new Date(d.date) >= start).length;
+        }
+
+        function monthCnt() {
+            const now = new Date();
+            return days.filter(d => {
+                const dd = new Date(d.date);
+                return dd.getFullYear() === now.getFullYear() && dd.getMonth() === now.getMonth();
+            }).length;
+        }
+
+        function fmt(ds) {
+            const d = new Date(ds);
+            const t = new Date();
+            const y = new Date(t); y.setDate(t.getDate() - 1);
+            if (d.toDateString() === t.toDateString()) return 'Hoje';
+            if (d.toDateString() === y.toDateString()) return 'Ontem';
+            return d.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short' });
+        }
+
+        function isDone() {
+            const t = new Date().toISOString().split('T')[0];
+            return days.some(d => d.date === t && d.workout === selected);
+        }
+
+        function getLast(w, ex) {
+            const h = data[`${w}-${ex}`] || [];
+            return h.length ? h[h.length - 1] : null;
+        }
+
+        function getProg(w, ex) {
+            const h = data[`${w}-${ex}`] || [];
+            if (h.length < 2) return null;
+            const diff = h[h.length - 1].weight - h[h.length - 2].weight;
+            return { diff };
+        }
+
+        function getHistory(w, ex) {
+            return (data[`${w}-${ex}`] || []).slice(-5).reverse();
+        }
+
+        // ── Actions ───────────────────────────────────────────────────────────
+        async function add(w, ex, wt, reps) {
+            if (!wt || isNaN(parseFloat(wt))) { toast('Insere um peso válido', true); return; }
+            const t = new Date().toISOString().split('T')[0];
+            const entry = { date: t, weight: parseFloat(wt) };
+            if (reps && !isNaN(parseInt(reps))) entry.reps = parseInt(reps);
+            data[`${w}-${ex}`] = [...(data[`${w}-${ex}`] || []), entry].slice(-10);
+            inputs[`${w}-${ex}-wt`] = '';
+            inputs[`${w}-${ex}-reps`] = '';
+            await save();
+            toast('💪 Carga registada!');
+            render();
+        }
+
+        async function complete() {
+            const t = new Date().toISOString().split('T')[0];
+            if (days.some(d => d.date === t && d.workout === selected)) return;
+
+            // Build session log: snapshot of today's entries for each exercise
+            const w = workouts[selected];
+            const log = {};
+            w.ex.forEach(ex => {
+                const h = data[`${selected}-${ex.id}`] || [];
+                const todayEntry = h.filter(e => e.date === t).pop();
+                if (todayEntry) log[ex.id] = { weight: todayEntry.weight, reps: todayEntry.reps };
+            });
+
+            days.push({ date: t, workout: selected, log });
+            manualNext = null;
+            localStorage.removeItem('manualNext');
+            await save();
+            toast('🎉 Treino concluído!');
+            render();
+        }
+
+        async function skip() {
+            const t = new Date().toISOString().split('T')[0];
+            days.push({ date: t, workout: selected, skipped: true, log: {} });
+            manualNext = null;
+            localStorage.removeItem('manualNext');
+            await save();
+            toast('⏭️ Treino marcado como falhado');
+            render();
+        }
+
+        // ── Render ────────────────────────────────────────────────────────────
+        function render() {
+            const next = getNextWorkout();
+
+            // Stats
+            document.getElementById('stats').innerHTML = `
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem;">
+                    <div style="background: linear-gradient(135deg, #2563eb, #1d4ed8); border-radius: 0.5rem; padding: 1rem;">
+                        <div style="font-size: 0.875rem; margin-bottom: 0.25rem; opacity: 0.9;">Semana</div>
+                        <div style="font-size: 1.875rem; font-weight: bold;">${weekCnt()}/4</div>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #9333ea, #7e22ce); border-radius: 0.5rem; padding: 1rem;">
+                        <div style="font-size: 0.875rem; margin-bottom: 0.25rem; opacity: 0.9;">Mês</div>
+                        <div style="font-size: 1.875rem; font-weight: bold;">${monthCnt()}</div>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #16a34a, #15803d); border-radius: 0.5rem; padding: 1rem;">
+                        <div style="font-size: 0.875rem; margin-bottom: 0.25rem; opacity: 0.9;">Total</div>
+                        <div style="font-size: 1.875rem; font-weight: bold;">${days.length}</div>
+                    </div>
+                </div>
+            `;
+
+            // Next workout suggestion
+            document.getElementById('nextWorkout').innerHTML = !showHistory ? `
+                <div style="background: linear-gradient(135deg, rgba(59,130,246,0.15), rgba(147,51,234,0.15)); border: 1px solid rgba(59,130,246,0.3); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.625rem;">
+                        <div style="min-width: 0;">
+                            <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.1rem;">Próximo treino</div>
+                            <div style="font-weight: 700; color: #60a5fa;">${workouts[next].name} — ${workouts[next].sub}</div>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; flex-shrink: 0;">
+                            <button onclick="selected='${next}'; showHistory=false; render();"
+                                style="background: #3b82f6; color: white; border: none; border-radius: 0.5rem; padding: 0.5rem 0.875rem; font-weight: 600; cursor: pointer; font-size: 0.875rem; white-space: nowrap;">
+                                Começar →
+                            </button>
+                            <button onclick="selected='${next}'; showHistory=false; render(); setTimeout(()=>{ if(confirm('Marcar Treino ${next} como falhado?')) skip(); },100);"
+                                style="background: #374151; color: #f87171; border: 1px solid #ef4444; border-radius: 0.5rem; padding: 0.5rem 0.875rem; font-weight: 600; cursor: pointer; font-size: 0.875rem; white-space: nowrap;">
+                                ✕ Falhei
+                            </button>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.375rem; align-items: center;">
+                        <span style="font-size: 0.7rem; color: #64748b; white-space: nowrap;">Definir próximo:</span>
+                        ${ORDER.map(k => `
+                            <button onclick="setNext('${k}')"
+                                style="flex: 1; padding: 0.3rem 0; border-radius: 0.375rem; border: none; cursor: pointer; font-size: 0.75rem; font-weight: 600;
+                                ${next === k ? 'background: #3b82f6; color: white;' : 'background: #334155; color: #94a3b8;'}">
+                                ${k}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : '';
+
+            // Workout Selector
+            document.getElementById('workoutSelector').innerHTML = !showHistory ? `
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-bottom: 1rem;">
+                    ${ORDER.map(k => `
+                        <button onclick="selected='${k}'; showHistory=false; render();"
+                            style="padding: 0.75rem 0.5rem; border-radius: 0.5rem; font-weight: 600; border: none; cursor: pointer; font-size: 0.875rem; position: relative;
+                            ${selected === k ? 'background: #3b82f6; color: white; box-shadow: 0 8px 15px -3px rgba(59,130,246,0.5);' : k === next ? 'background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4);' : 'background: #334155; color: #cbd5e1;'}">
+                            Treino ${k}${k === next ? '<span style="position:absolute;top:-4px;right:-4px;width:8px;height:8px;background:#22c55e;border-radius:50%;border:2px solid #0f172a;"></span>' : ''}
+                        </button>
+                    `).join('')}
+                </div>
+            ` : '';
+
+            // Buttons row
+            document.getElementById('historyBtn').innerHTML = `
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-bottom: 1.5rem;">
+                    <button onclick="showHistory=!showHistory; render();"
+                        style="padding: 0.75rem 0.5rem; border-radius: 0.5rem; font-weight: 600; border: none; cursor: pointer; font-size: 0.8rem;
+                        ${showHistory ? 'background: #9333ea; color: white;' : 'background: #334155; color: #cbd5e1;'}">
+                        ${showHistory ? '← Treinos' : '📋 Histórico'}
+                    </button>
+                    <button onclick="exportBackup()"
+                        style="padding: 0.75rem 0.5rem; border-radius: 0.5rem; font-weight: 600; border: none; cursor: pointer; background: #334155; color: #cbd5e1; font-size: 0.8rem;">
+                        📤 Exportar
+                    </button>
+                    <button onclick="importBackup()"
+                        style="padding: 0.75rem 0.5rem; border-radius: 0.5rem; font-weight: 600; border: none; cursor: pointer; background: #334155; color: #cbd5e1; font-size: 0.8rem;">
+                        📥 Importar
+                    </button>
+                </div>
+            `;
+
+            if (showHistory) {
+                renderHistory();
+            } else {
+                renderWorkout();
+            }
+        }
+
+        function renderHistory() {
+            const hist = days.slice().reverse().slice(0, 30);
+            document.getElementById('content').innerHTML = `
+                <div style="background: #1e293b; border-radius: 0.5rem; padding: 1rem; border: 1px solid #334155; margin-bottom: 1rem;">
+                    <h2 style="font-size: 1.25rem; font-weight: bold; margin: 0;">Histórico de Treinos</h2>
+                </div>
+                ${hist.length === 0 ? `
+                    <div style="background: #1e293b; border-radius: 0.5rem; padding: 2rem; border: 1px solid #334155; text-align: center; color: #94a3b8;">
+                        Sem treinos registados ainda
+                    </div>
+                ` : hist.map((d, si) => {
+                    const isExp = expandedSession === si;
+                    const w = workouts[d.workout];
+                    const hasLog = d.log && Object.keys(d.log).length > 0;
+                    const isSkipped = d.skipped === true;
+
+                    return `
+                        <div style="background: #1e293b; border-radius: 0.5rem; border: 1px solid ${isSkipped ? 'rgba(239,68,68,0.3)' : '#334155'}; margin-bottom: 0.5rem; overflow: hidden; ${isSkipped ? 'opacity: 0.7;' : ''}">
+                            <div onclick="${isSkipped ? '' : `expandedSession=${isExp ? 'null' : si}; render();`}" style="padding: 1rem; cursor: ${isSkipped ? 'default' : 'pointer'};">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                                        <div style="width: 3rem; height: 3rem; background: ${isSkipped ? 'linear-gradient(135deg, #7f1d1d, #991b1b)' : 'linear-gradient(135deg, #3b82f6, #9333ea)'}; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: ${isSkipped ? '1.25rem' : '1.25rem'}; flex-shrink: 0;">
+                                            ${isSkipped ? '✕' : d.workout}
+                                        </div>
+                                        <div>
+                                            <div style="font-weight: 600; color: ${isSkipped ? '#f87171' : 'white'};">${w.name}${isSkipped ? ' — Falhado' : ''}</div>
+                                            <div style="font-size: 0.8rem; color: #94a3b8;">${w.sub}</div>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        <div style="text-align: right;">
+                                            <div style="font-size: 0.875rem; font-weight: 600; color: ${isSkipped ? '#f87171' : '#22c55e'};">${fmt(d.date)}</div>
+                                            <div style="font-size: 0.75rem; color: #64748b;">${new Date(d.date).toLocaleDateString('pt-PT', {weekday: 'short', day:'2-digit', month:'short'})}</div>
+                                        </div>
+                                        ${!isSkipped ? `<span style="color: #94a3b8; font-size: 0.875rem;">${isExp ? '▲' : '▼'}</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            ${isExp && !isSkipped ? `
+                                <div style="border-top: 1px solid #334155; background: #0c1425; padding: 1rem;">
+                                    ${!hasLog ? `
+                                        <div style="color: #475569; font-size: 0.875rem; text-align: center; padding: 0.5rem 0;">
+                                            Sem cargas registadas nesta sessão
+                                        </div>
+                                    ` : w.ex.map(ex => {
+                                        const entry = d.log[ex.id];
+                                        if (!entry) return '';
+                                        return `
+                                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #1e293b;">
+                                                <div style="font-size: 0.875rem; color: #94a3b8;">${ex.name}</div>
+                                                <div style="font-weight: 700; color: #22c55e; font-size: 0.9rem;">${entry.weight} kg${entry.reps ? ` × ${entry.reps}` : ''}</div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        }
+
+        function renderWorkout() {
+            const w = workouts[selected];
+            document.getElementById('content').innerHTML = `
+                <div style="background: #1e293b; border-radius: 0.5rem; padding: 1rem; border: 1px solid #334155; margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h2 style="font-size: 1.1rem; font-weight: bold; margin: 0 0 0.1rem 0;">${w.name}</h2>
+                            <div style="font-size: 0.875rem; color: #94a3b8;">${w.sub} · ${w.ex.length} exercícios</div>
+                        </div>
+                        ${isDone() ? `
+                            <div style="background: rgba(34,197,94,0.2); color: #22c55e; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid rgba(34,197,94,0.3); font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
+                                ✓ Concluído
+                            </div>
+                        ` : `
+                            <button onclick="complete()" style="background: #16a34a; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
+                                ✓ Concluir
+                            </button>
+                        `}
+                    </div>
+                </div>
+                <div id="exercises"></div>
+            `;
+
+            document.getElementById('exercises').innerHTML = w.ex.map((ex, idx) => {
+                const key = `${selected}-${ex.id}`;
+                const last = getLast(selected, ex.id);
+                const prog = getProg(selected, ex.id);
+                const isExp = expanded === ex.id;
+                const hist = getHistory(selected, ex.id);
+                const lastWt = last ? last.weight : '';
+                const wtKey = `${key}-wt`;
+                const repsKey = `${key}-reps`;
+
+                return `
+                    <div style="background: #1e293b; border-radius: 0.5rem; border: 1px solid #334155; margin-bottom: 0.75rem; overflow: hidden;">
+                        <div onclick="expanded='${isExp ? '' : ex.id}'; render();" style="padding: 1rem; cursor: pointer;">
+                            <div style="display: flex; justify-content: space-between;">
+                                <div style="flex: 1;">
+                                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.25rem; align-items: center;">
+                                        <span style="color: #60a5fa; font-weight: bold; font-size: 0.875rem;">#${idx+1}</span>
+                                        <h3 style="font-weight: 600; margin: 0; font-size: 0.95rem;">${ex.name}</h3>
+                                    </div>
+                                    <div style="display: flex; gap: 0.75rem; font-size: 0.875rem; align-items: center;">
+                                        <span style="color: #94a3b8;">${ex.sets}</span>
+                                        <span style="font-size: 0.75rem; padding: 0.2rem 0.5rem; background: #334155; border-radius: 0.25rem; color: #94a3b8;">${ex.ss}</span>
+                                    </div>
+                                    ${last ? `
+                                        <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; align-items: center; font-size: 0.875rem;">
+                                            <span style="color: #64748b; font-size: 0.75rem;">Última:</span>
+                                            <span style="font-weight: bold; color: #22c55e;">${last.weight} kg${last.reps ? ` × ${last.reps}` : ''}</span>
+                                            ${prog && prog.diff !== 0 ? `
+                                                <span style="font-size: 0.75rem; color: ${prog.diff > 0 ? '#22c55e' : '#ef4444'};">
+                                                    ${prog.diff > 0 ? '▲' : '▼'} ${Math.abs(prog.diff)} kg
+                                                </span>
+                                            ` : ''}
+                                        </div>
+                                    ` : `<div style="margin-top: 0.5rem; font-size: 0.75rem; color: #475569;">Sem registo ainda</div>`}
+                                </div>
+                                <span style="color: #94a3b8; margin-left: 0.5rem;">${isExp ? '▲' : '▼'}</span>
+                            </div>
+                        </div>
+                        ${isExp ? `
+                            <div style="border-top: 1px solid #334155; padding: 1rem; background: #0c1425;">
+                                <div style="margin-bottom: 1rem;">
+                                    <label style="display: block; font-size: 0.875rem; color: #94a3b8; margin-bottom: 0.5rem;">Registar — última série</label>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                        <div>
+                                            <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem;">Peso (kg)</div>
+                                            <input type="number" step="0.5" id="input-${wtKey}" value="${inputs[wtKey] || ''}" placeholder="${lastWt || '0'}"
+                                                oninput="inputs['${wtKey}']=this.value"
+                                                onkeydown="if(event.key==='Enter') add('${selected}','${ex.id}',document.getElementById('input-${wtKey}').value,document.getElementById('input-${repsKey}').value)"
+                                                style="width: 100%; box-sizing: border-box; background: #334155; border: 1px solid #475569; border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: white; font-size: 1rem; outline: none;">
+                                        </div>
+                                        <div>
+                                            <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem;">Reps</div>
+                                            <input type="number" step="1" min="1" id="input-${repsKey}" value="${inputs[repsKey] || ''}" placeholder="${last && last.reps ? last.reps : '10'}"
+                                                oninput="inputs['${repsKey}']=this.value"
+                                                onkeydown="if(event.key==='Enter') add('${selected}','${ex.id}',document.getElementById('input-${wtKey}').value,document.getElementById('input-${repsKey}').value)"
+                                                style="width: 100%; box-sizing: border-box; background: #334155; border: 1px solid #475569; border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: white; font-size: 1rem; outline: none;">
+                                        </div>
+                                    </div>
+                                    <button onclick="add('${selected}','${ex.id}',document.getElementById('input-${wtKey}').value,document.getElementById('input-${repsKey}').value)"
+                                        style="width: 100%; background: #3b82f6; color: white; padding: 0.625rem; border-radius: 0.5rem; border: none; cursor: pointer; font-weight: 700; font-size: 0.95rem;">
+                                        💾 Guardar
+                                    </button>
+                                </div>
+                                ${hist.length > 0 ? `
+                                    <div>
+                                        <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Últimos registos</div>
+                                        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                            ${hist.map((h, i) => `
+                                                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; padding: 0.375rem 0.5rem; background: #1e293b; border-radius: 0.25rem; ${i === 0 ? 'border: 1px solid rgba(34,197,94,0.3);' : ''}">
+                                                    <span style="color: #94a3b8;">${fmt(h.date)}</span>
+                                                    <span style="font-weight: 600; color: ${i === 0 ? '#22c55e' : 'white'};">${h.weight} kg${h.reps ? ` × ${h.reps}` : ''}</span>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Init
+        loadFromCloud().then(() => {
+            selected = getNextWorkout();
+            render();
+        });
+    </script>
+</body>
+</html>
